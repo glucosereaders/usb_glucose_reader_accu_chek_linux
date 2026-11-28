@@ -10,6 +10,8 @@
 #include <vector>
 #include <variant>
 
+#include <argh.h>
+
 extern "C" {
 #include <libusb-1.0/libusb.h>
 }
@@ -21,26 +23,30 @@ import result_handling;
 import libusb_helpers;
 import PHD_10417;
 
-#define VID 0x173a // Roche Diagnostics Vendor ID
-#define PID 0x21d6
-
-static constexpr int DEVICE_COMM_TIMEOUT_MS = 10000;
-static constexpr int TX_PACKET_SIZE = 224;
-static constexpr int RX_PACKET_SIZE = 896;
-
-static bool is_result_valid(std::span<const unsigned char> payload) {
-    return payload.size() >= 10 && payload[0] == 0xe7 && payload[1] == 0x00;
-}
-
-static bool is_error_result(std::span<const unsigned char> payload) {
-    return payload.size() >= 10 && payload[8] == 0x03 && payload[9] == 0x00;
-}
-
-static bool is_reject_result(std::span<const unsigned char> payload) {
-    return payload.size() >= 10 && payload[8] == 0x04 && payload[9] == 0x00;
-}
 
 namespace {
+    constexpr auto VID = 0x173a; // Roche Diagnostics Vendor ID
+    constexpr auto PID = 0x21d6;
+
+    constexpr auto DEVICE_COMM_TIMEOUT_MS = 10000;
+    constexpr auto TX_PACKET_SIZE = 224;
+    constexpr auto RX_PACKET_SIZE = 896;
+
+    bool is_result_valid(std::span<const unsigned char> payload) {
+        return payload.size() >= 10 && payload[0] == 0xe7 && payload[1] == 0x00;
+    }
+
+    bool is_error_result(std::span<const unsigned char> payload) {
+        return payload.size() >= 10 && payload[8] == 0x03 && payload[9] == 0x00;
+    }
+
+    bool is_reject_result(std::span<const unsigned char> payload) {
+        return payload.size() >= 10 && payload[8] == 0x04 && payload[9] == 0x00;
+    }
+
+    bool debug_messages = false;
+    std::string provided_filename;
+
     enum MeasurementUnit {
         MMOL_PER_L, // millimoles per liter
         MG_PER_DL // milligrams per deciliter
@@ -60,6 +66,61 @@ namespace {
         std::uint16_t config_id{};
         std::vector<std::uint8_t> system_id{};
     };
+
+
+    void print_help(const std::string &app_name) {
+        std::cout << "Usage: " << app_name << " [OPTION]...\n\
+Read measurements from glucose meter device \n\
+\n\
+  -d, --debug                  display debug messages\n\
+  -u, --unit=UNIT              choose output measurement unit. UNIT types are [mmol] (for mmol per liter; default unit) or [mg] (mg per dL)\n\
+  -f, --filename=FILENAME                  set output filename. Overrides automatic filename creation.\n\
+\n";
+    }
+
+
+    bool parse_options(const char **argv) {
+        argh::parser cmdl({"-u", "--unit", "-f", "-s", "--scan-interval"});
+        cmdl.parse(argv);
+
+        const std::filesystem::path fullPath = cmdl[0];
+        const auto app_name = fullPath.filename().string();
+
+        debug_messages = cmdl[{"d", "debug", "v", "verbose"}];
+
+        if (debug_messages) {
+            std::cout << "Debug mode is on\n";
+        }
+
+        if (cmdl[{"h", "help"}]) {
+            print_help(app_name);
+            return false;
+        }
+
+
+        if (const std::string provided_unit = cmdl({"u", "unit"}).str(); !provided_unit.empty()) {
+            if (provided_unit == "mmol") {
+                if (debug_messages) {
+                    std::cout << "Provided unit = mmol/L (EU)\n";
+                }
+                output_measurement_unit = MMOL_PER_L;
+            } else if (provided_unit == "mg") {
+                if (debug_messages) {
+                    std::cout << "Provided unit = mg/dL (US)\n";
+                }
+                output_measurement_unit = MG_PER_DL;
+            } else {
+                std::cerr << "Invalid value for unit: " << provided_unit << '\n';
+                return false;
+            }
+        }
+
+        if (const std::string filename_str = cmdl({"f", "filename"}).str(); !filename_str.empty()) {
+            provided_filename = filename_str;
+        }
+
+        return true;
+    }
 
 
     [[nodiscard]] std::variant<AssoctionRequestResult, Result> read_association_request(
@@ -490,7 +551,12 @@ namespace {
 }
 
 
-int main() {
+int main(int argc, const char *argv[]) {
+
+    if (!parse_options(argv)) {
+        return EXIT_FAILURE;
+    }
+
     std::cout << std::unitbuf;
 
     libusb_context *ctx = nullptr;
