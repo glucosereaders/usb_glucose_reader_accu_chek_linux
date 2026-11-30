@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 4.3)
-project(read_accu_chek_guide_me_linux_cpp)
+cmake_minimum_required(VERSION 3.28)
+project(usb_glucose_reader_accu_chek_linux)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_BUILD_TYPE Debug)
@@ -22,15 +22,9 @@ FetchContent_MakeAvailable(argh)
 
 pkg_check_modules(libusb REQUIRED IMPORTED_TARGET libusb-1.0)
 
-add_executable(read_accu_chek_guide_me_linux_cpp main.cpp
-        PHD_20601.ixx
-        helpers.ixx
-        result_handling.ixx
-        libusb_helpers.ixx
-        PHD_10417.ixx
-)
+add_executable(usb_glucose_reader_accu_chek_linux main.cpp)
 
-target_sources(read_accu_chek_guide_me_linux_cpp
+target_sources(usb_glucose_reader_accu_chek_linux
         PUBLIC
         FILE_SET CXX_MODULES FILES
         PHD_20601.ixx
@@ -41,9 +35,8 @@ target_sources(read_accu_chek_guide_me_linux_cpp
 )
 
 
-target_include_directories(read_accu_chek_guide_me_linux_cpp PRIVATE "${argh_INCLUDE_DIR}")
+target_include_directories(usb_glucose_reader_accu_chek_linux PRIVATE "${argh_INCLUDE_DIR}")
 
-target_link_libraries(read_accu_chek_guide_me_linux_cpp PRIVATE PkgConfig::libusb argh)
-target_link_libraries(read_accu_chek_guide_me_linux_cpp PRIVATE argh)
+target_link_libraries(usb_glucose_reader_accu_chek_linux PRIVATE PkgConfig::libusb argh)
 
 

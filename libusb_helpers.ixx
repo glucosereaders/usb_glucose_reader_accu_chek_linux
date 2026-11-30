@@ -128,8 +128,8 @@ export namespace libusb_helpers {
             libusb_release_interface(handle, 0);
             libusb_attach_kernel_driver(handle, 0);
             libusb_close(handle);
-            libusb_exit(ctx); // fails if handle is null
         }
+        libusb_exit(ctx); // fails if handle is null
     }
 
 
