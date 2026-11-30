@@ -308,11 +308,15 @@ Read measurements from Roche Acuu-Chek glucose meter device \n\
         PHD_20601::RlrqApdu rlrq_apdu{};
         rlrq_apdu.reason = reason;
 
-        rlrq_apdu.print();
+        if (debug_messages) {
+            rlrq_apdu.print();
+        }
 
         auto response_bytes = rlrq_apdu.to_bytes();
 
-        printing::print_payload_as_hexstring(response_bytes);
+        if (debug_messages) {
+            printing::print_payload_as_hexstring(response_bytes);
+        }
 
         return libusb_helpers::usb_write(handle, ctx, response_bytes);
     }
@@ -332,7 +336,9 @@ Read measurements from Roche Acuu-Chek glucose meter device \n\
         auto rx_buf = std::get<std::vector<uint8_t> >(usb_read_result);
 
         //std::cout << "Configuration Report Payload: " << rx_buf.size() << " bytes " << '\n';
-        printing::print_payload_as_hexstring(rx_buf);
+        if (debug_messages) {
+            printing::print_payload_as_hexstring(rx_buf);
+        }
 
 
         // Validate packet according to 20601
@@ -471,11 +477,15 @@ Read measurements from Roche Acuu-Chek glucose meter device \n\
         prst_apdu.data_apdu.message = PHD_20601::DataApduMessage::RoivCmipGet;
         prst_apdu.data_apdu.obj_handle = object_handle;
 
-        prst_apdu.print();
+        if (debug_messages) {
+            prst_apdu.print();
+        }
 
         auto prst_apdu_bytes = prst_apdu.to_bytes();
 
-        printing::print_payload_as_hexstring(prst_apdu_bytes);
+        if (debug_messages) {
+            printing::print_payload_as_hexstring(prst_apdu_bytes);
+        }
 
         return libusb_helpers::usb_write(handle, ctx, prst_apdu_bytes);
     }
@@ -557,7 +567,6 @@ Read measurements from Roche Acuu-Chek glucose meter device \n\
 
 
 int main(int argc, const char *argv[]) {
-
     if (!parse_options(argv)) {
         return EXIT_FAILURE;
     }
@@ -576,7 +585,7 @@ int main(int argc, const char *argv[]) {
     }
 
     std::cout << "Connected to device" << '\n';
-    std::cout << std::endl;
+    //std::cout << std::endl;
 
 
     // 2. Read association request
@@ -598,15 +607,17 @@ int main(int argc, const char *argv[]) {
 
     if (debug_messages) {
         std::cout << "Association request: config_id : " << association_request.config_id << '\n';
-        std::cout << "Association request: system_id : " << PHD_20601::helpers::vector_to_hex(association_request.system_id)
+        std::cout << "Association request: system_id : " << PHD_20601::helpers::vector_to_hex(
+                    association_request.system_id)
                 << '\n';
         std::cout << std::endl;
     }
 
+
     // 3. Write association response
-     if (debug_messages) {
-         std::cout << "--> Writing association response" << '\n';
-     }
+    if (debug_messages) {
+        std::cout << "--> Writing association response" << '\n';
+    }
 
     Result write_result = write_association_response(handle, ctx, association_request.system_id,
                                                      PHD_20601::AssociateResult::AcceptedUnknownConfig);
@@ -615,12 +626,16 @@ int main(int argc, const char *argv[]) {
         libusb_helpers::cleanup(handle, ctx);
         return EXIT_FAILURE;
     }
+
     if (debug_messages) {
         std::cout << "Wrote association response to device." << '\n';
-        std::cout << "Association response: system_id: " << PHD_20601::helpers::vector_to_hex(association_request.system_id) << '\n';
-        std::cout << "Association response: result: " << static_cast<int>(PHD_20601::AssociateResult::AcceptedUnknownConfig) << '\n';
+        std::cout << "Association response: system_id: " << PHD_20601::helpers::vector_to_hex(
+            association_request.system_id) << '\n';
+        std::cout << "Association response: result: " << static_cast<int>(
+            PHD_20601::AssociateResult::AcceptedUnknownConfig) << '\n';
         std::cout << std::endl;
     }
+
 
     // 4. Read configuration report from device
     if (debug_messages) {
@@ -642,6 +657,7 @@ int main(int argc, const char *argv[]) {
         std::cout << std::endl;
     }
 
+
     // 5. Writing configuration report response to device
 
     // Write PRST - configuration report response
@@ -650,9 +666,13 @@ int main(int argc, const char *argv[]) {
     }
 
     PHD_20601::PrstApdu configReportResponse = PHD_10417::create_config_report_response_accepted_config(event_report);
-    configReportResponse.print();
+    if (debug_messages) {
+        configReportResponse.print();
+    }
     auto resp_bytes = configReportResponse.to_bytes();
-    printing::print_payload_as_hexstring(resp_bytes);
+    if (debug_messages) {
+        printing::print_payload_as_hexstring(resp_bytes);
+    }
 
     Result res = libusb_helpers::usb_write(handle, ctx, resp_bytes);
     if (res != Result::OK) {
@@ -661,7 +681,9 @@ int main(int argc, const char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    std::cout << std::endl;
+    if (debug_messages) {
+        std::cout << std::endl;
+    }
 
 
     // 6. Writing get operation to MDS
@@ -675,9 +697,11 @@ int main(int argc, const char *argv[]) {
         libusb_helpers::cleanup(handle, ctx);
         return EXIT_FAILURE;
     }
+
     if (debug_messages) {
         std::cout << std::endl;
     }
+
 
     // 6. Read response from device
     if (debug_messages) {
@@ -698,7 +722,8 @@ int main(int argc, const char *argv[]) {
         std::cout << std::endl;
     }
 
-    // Trigger segment transfer from agent / device
+
+    // 7. Trigger segment transfer from agent / device
     if (debug_messages) {
         std::cout << "Writing TRIG-SEGMENT-DATA-XFER request" << '\n';
     }
@@ -712,7 +737,8 @@ int main(int argc, const char *argv[]) {
         action_seg_trig_xfer_request.print();
     }
 
-    // Read response from device
+
+    // 8. Read response from device
     if (debug_messages) {
         std::cout << "Reading response from device" << '\n';
     }
@@ -782,11 +808,11 @@ int main(int argc, const char *argv[]) {
             uint8_t day = PHD_20601::helpers::bcd_to_int(buffer[3 + (i * 12)]);
             const auto ymd = std::chrono::year(year) / std::chrono::month(month) / std::chrono::day(day);
             measurement.date = ymd;
-             if (debug_messages) {
-                 std::cout << " -- year: " << static_cast<int>(year) << '\n';
-                 std::cout << " -- month: " << static_cast<int>(month) << '\n';
-                 std::cout << " -- day: " << static_cast<int>(day) << '\n';
-             }
+            if (debug_messages) {
+                std::cout << " -- year: " << static_cast<int>(year) << '\n';
+                std::cout << " -- month: " << static_cast<int>(month) << '\n';
+                std::cout << " -- day: " << static_cast<int>(day) << '\n';
+            }
 
             uint8_t hour = PHD_20601::helpers::bcd_to_int(buffer[4 + (i * 12)]);
             uint8_t minute = PHD_20601::helpers::bcd_to_int(buffer[5 + (i * 12)]);
@@ -812,7 +838,8 @@ int main(int argc, const char *argv[]) {
             }
             measurement.value = static_cast<float>(measured_value);
             if (debug_messages) {
-                std::cout << " -- state: " << static_cast<std::uint16_t>(buffer[10 + (i * 12)] << 8 | buffer[11 + (i * 12)])
+                std::cout << " -- state: " << static_cast<std::uint16_t>(
+                            buffer[10 + (i * 12)] << 8 | buffer[11 + (i * 12)])
                         << '\n';
             }
             measurements.insert({seq_no++, measurement});
@@ -823,7 +850,9 @@ int main(int argc, const char *argv[]) {
         }
     }
 
-    std::cout << std::endl;
+    if (debug_messages) {
+        std::cout << std::endl;
+    }
 
 
     /*

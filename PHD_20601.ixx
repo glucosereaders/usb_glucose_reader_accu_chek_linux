@@ -1390,40 +1390,40 @@ export namespace PHD_20601 {
                     // - segm-evt-status SegmEvtStatus
 
                     std::uint16_t segm_instance = buffer[22] << 8 | buffer[23];
-                    std::cout << "segm-instance: " << segm_instance << '\n';
+                    //std::cout << "segm-instance: " << segm_instance << '\n';
                     apdu.data_apdu.segment_data_event.segm_data_event_descr.segm_instance = segm_instance;
                     std::uint32_t segm_evt_entry_index = buffer[24] << 24 | buffer[25] << 16 | buffer[26] << 8 | buffer[27];
-                    std::cout << "segm-evt-entry-index: " << segm_evt_entry_index << '\n';
+                    //std::cout << "segm-evt-entry-index: " << segm_evt_entry_index << '\n';
                     apdu.data_apdu.segment_data_event.segm_data_event_descr.segm_evt_entry_index = segm_evt_entry_index;
                     std::uint32_t segm_evt_entry_count = buffer[28] << 24 | buffer[29] << 16 | buffer[30] << 8 | buffer[31];
-                    std::cout << "segm-evt-entry-count: " << segm_evt_entry_count << '\n';
+                    //std::cout << "segm-evt-entry-count: " << segm_evt_entry_count << '\n';
                     apdu.data_apdu.segment_data_event.segm_data_event_descr.segm_evt_entry_count = segm_evt_entry_count;
                     std::uint16_t segm_evt_status = buffer[32] << 8 | buffer[33];
-                    std::cout << "segm-evt-status: " << std::bitset<16>(helpers::reverse_bits(segm_evt_status)).to_string() << '\n';
+                    //std::cout << "segm-evt-status: " << std::bitset<16>(helpers::reverse_bits(segm_evt_status)).to_string() << '\n';
                     apdu.data_apdu.segment_data_event.segm_data_event_descr.segm_evt_status = std::bitset<16>(helpers::reverse_bits(segm_evt_status));
 
                     // segm-data-event-entries OCTET STRING
                     std::uint16_t segm_data_event_entries_length = (static_cast<std::uint16_t>(buffer[34]) << 8) | buffer[35];
-                    std::cout << "segm_data_event_entries_length: " << segm_data_event_entries_length << '\n';
+                    //std::cout << "segm_data_event_entries_length: " << segm_data_event_entries_length << '\n';
 
-                    for (int i = 0; i < segm_evt_entry_count; i++) {
-                        std::cout << "TS: " << '\n';
-                        std::cout << " -- year: " << helpers::bcd_to_int(buffer[36 + (i * 12)]) << helpers::bcd_to_int(buffer[37 + (i * 12)]) << '\n';
-                        std::cout << " -- month: " << helpers::bcd_to_int(buffer[38 + (i * 12)])<< '\n';
-                        std::cout << " -- day: " << helpers::bcd_to_int(buffer[39 + (i * 12)])<< '\n';
-                        std::cout << " -- hour: " << helpers::bcd_to_int(buffer[40 + (i * 12)])<< '\n';
-                        std::cout << " -- minute: " << helpers::bcd_to_int(buffer[41 + (i * 12)])<< '\n';
-                        std::cout << " -- second: " << helpers::bcd_to_int(buffer[42 + (i * 12)])<< '\n';
-                        std::cout << " -- sec-fractions: " << helpers::bcd_to_int(buffer[43 + (i * 12)])<< '\n';
-                        std::cout << "Measurement: " << '\n';
-                        std::cout << " -- value: " << std::fixed << std::setprecision(1) << (helpers::sfloat_to_float(buffer[44 + (i * 12)] << 8 | buffer[45 + (i * 12)]) / 18.016) << '\n';
-                        std::cout << " -- state: " << static_cast<std::uint16_t>(buffer[46 + (i * 12)] << 8 | buffer[47 + (i * 12)]) << '\n';
-                    }
+                    // for (int i = 0; i < segm_evt_entry_count; i++) {
+                    //     std::cout << "TS: " << '\n';
+                    //     std::cout << " -- year: " << helpers::bcd_to_int(buffer[36 + (i * 12)]) << helpers::bcd_to_int(buffer[37 + (i * 12)]) << '\n';
+                    //     std::cout << " -- month: " << helpers::bcd_to_int(buffer[38 + (i * 12)])<< '\n';
+                    //     std::cout << " -- day: " << helpers::bcd_to_int(buffer[39 + (i * 12)])<< '\n';
+                    //     std::cout << " -- hour: " << helpers::bcd_to_int(buffer[40 + (i * 12)])<< '\n';
+                    //     std::cout << " -- minute: " << helpers::bcd_to_int(buffer[41 + (i * 12)])<< '\n';
+                    //     std::cout << " -- second: " << helpers::bcd_to_int(buffer[42 + (i * 12)])<< '\n';
+                    //     std::cout << " -- sec-fractions: " << helpers::bcd_to_int(buffer[43 + (i * 12)])<< '\n';
+                    //     std::cout << "Measurement: " << '\n';
+                    //     std::cout << " -- value: " << std::fixed << std::setprecision(1) << (helpers::sfloat_to_float(buffer[44 + (i * 12)] << 8 | buffer[45 + (i * 12)]) / 18.016) << '\n';
+                    //     std::cout << " -- state: " << static_cast<std::uint16_t>(buffer[46 + (i * 12)] << 8 | buffer[47 + (i * 12)]) << '\n';
+                    // }
 
                     std::uint16_t segm_data_event_entries_offset = 36;
                     std::vector<std::uint8_t> segm_data_event_entries{};
                     segm_data_event_entries.insert(segm_data_event_entries.end(), std::make_move_iterator(buffer.begin() + segm_data_event_entries_offset), std::make_move_iterator(buffer.begin() + segm_data_event_entries_offset + segm_data_event_entries_length));
-                    std::cout << "segm_data_event_entries: " << helpers::vector_to_hex(segm_data_event_entries) << '\n';
+                    //std::cout << "segm_data_event_entries: " << helpers::vector_to_hex(segm_data_event_entries) << '\n';
                     apdu.data_apdu.segment_data_event.segm_data_event_entries = segm_data_event_entries;
 
                 }
@@ -1494,7 +1494,7 @@ export namespace PHD_20601 {
             auto data_buffer = data_apdu.to_bytes();
 
             std::uint16_t apdu_length = data_buffer.size();
-            std::cout << "APDU CHOICE Length: " << apdu_length << '\n';
+            //std::cout << "APDU CHOICE Length: " << apdu_length << '\n';
             buffer.push_back(static_cast<std::uint8_t>(apdu_length >> 8));
             buffer.push_back(static_cast<std::uint8_t>(apdu_length & 0xFF));
 
