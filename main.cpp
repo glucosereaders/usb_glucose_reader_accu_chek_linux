@@ -70,11 +70,11 @@ namespace {
 
     void print_help(const std::string &app_name) {
         std::cout << "Usage: " << app_name << " [OPTION]...\n\
-Read measurements from glucose meter device \n\
+Read measurements from Roche Acuu-Chek glucose meter device \n\
 \n\
   -d, --debug                  display debug messages\n\
   -u, --unit=UNIT              choose output measurement unit. UNIT types are [mmol] (for mmol per liter; default unit) or [mg] (mg per dL)\n\
-  -f, --filename=FILENAME                  set output filename. Overrides automatic filename creation.\n\
+  -f, --filename=FILENAME      set output filename. Overrides automatic filename creation.\n\
 \n";
     }
 
@@ -130,11 +130,16 @@ Read measurements from glucose meter device \n\
         auto usb_read_result = libusb_helpers::usb_read(handle, ctx, TX_PACKET_SIZE, DEVICE_COMM_TIMEOUT_MS);
 
         if (auto *error = std::get_if<Result>(&usb_read_result)) {
-            std::cerr << "Failed to read request packet from device" << '\n';
+            std::cerr << "Failed to read association request packet from device" << '\n';
             return *error;
         }
 
+
         auto &aarq = std::get<std::vector<unsigned char> >(usb_read_result);
+
+        if (debug_messages) {
+            std::cout << "Received " << aarq.size() << " bytes from device." << '\n';
+        }
 
 
         // Validate packet according to 20601
@@ -563,10 +568,9 @@ int main(int argc, const char *argv[]) {
     libusb_device_handle *handle = nullptr;
 
     // 1. Connect to device
-    // TODO: add variant error handling
     int result = libusb_helpers::connect_to_device(&handle, &ctx, VID, PID);
     if (result != LIBUSB_SUCCESS) {
-        std::cout << "Failed to connect to device: " << result << '\n';
+        std::cerr << "Failed to connect to device.\n";
         libusb_helpers::cleanup(handle, ctx);
         return EXIT_FAILURE;
     }
@@ -574,8 +578,11 @@ int main(int argc, const char *argv[]) {
     std::cout << "Connected to device" << '\n';
     std::cout << std::endl;
 
+
     // 2. Read association request
-    std::cout << "<-- Reading association request" << '\n';
+    if (debug_messages) {
+        std::cout << "<-- Reading association request" << '\n';
+    }
 
     auto association_request_result = read_association_request(handle, ctx);
 
@@ -589,13 +596,17 @@ int main(int argc, const char *argv[]) {
 
     auto association_request = std::get<AssoctionRequestResult>(association_request_result);
 
-    std::cout << "Association request: config_id : " << association_request.config_id << '\n';
-    std::cout << "Association request: system_id : " << PHD_20601::helpers::vector_to_hex(association_request.system_id)
-            << '\n';
-    std::cout << std::endl;
+    if (debug_messages) {
+        std::cout << "Association request: config_id : " << association_request.config_id << '\n';
+        std::cout << "Association request: system_id : " << PHD_20601::helpers::vector_to_hex(association_request.system_id)
+                << '\n';
+        std::cout << std::endl;
+    }
 
     // 3. Write association response
-    std::cout << "--> Writing association response" << '\n';
+     if (debug_messages) {
+         std::cout << "--> Writing association response" << '\n';
+     }
 
     Result write_result = write_association_response(handle, ctx, association_request.system_id,
                                                      PHD_20601::AssociateResult::AcceptedUnknownConfig);
@@ -604,11 +615,17 @@ int main(int argc, const char *argv[]) {
         libusb_helpers::cleanup(handle, ctx);
         return EXIT_FAILURE;
     }
-    std::cout << std::endl;
-
+    if (debug_messages) {
+        std::cout << "Wrote association response to device." << '\n';
+        std::cout << "Association response: system_id: " << PHD_20601::helpers::vector_to_hex(association_request.system_id) << '\n';
+        std::cout << "Association response: result: " << static_cast<int>(PHD_20601::AssociateResult::AcceptedUnknownConfig) << '\n';
+        std::cout << std::endl;
+    }
 
     // 4. Read configuration report from device
-    std::cout << "<-- Reading configuration report from device" << '\n';
+    if (debug_messages) {
+        std::cout << "<-- Reading configuration report from device" << '\n';
+    }
 
     auto read_event_report_result = read_confirmed_event_report(handle, ctx);
 
@@ -619,15 +636,18 @@ int main(int argc, const char *argv[]) {
     }
 
     auto event_report = std::get<PHD_20601::PrstApdu>(read_event_report_result);
-    std::cout << "Configuration report APDU: " << '\n';
-    event_report.print();
-    std::cout << std::endl;
-
+    if (debug_messages) {
+        std::cout << "Configuration report APDU: " << '\n';
+        event_report.print();
+        std::cout << std::endl;
+    }
 
     // 5. Writing configuration report response to device
 
     // Write PRST - configuration report response
-    std::cout << "Writing PRST - configuration report response" << '\n';
+    if (debug_messages) {
+        std::cout << "Writing PRST - configuration report response" << '\n';
+    }
 
     PHD_20601::PrstApdu configReportResponse = PHD_10417::create_config_report_response_accepted_config(event_report);
     configReportResponse.print();
@@ -645,17 +665,24 @@ int main(int argc, const char *argv[]) {
 
 
     // 6. Writing get operation to MDS
-    std::cout << "--> Writing get operation" << '\n';
+    if (debug_messages) {
+        std::cout << "--> Writing get operation" << '\n';
+    }
+
     Result write_get_op_result = write_get_operation(handle, ctx, 5);
     if (write_get_op_result != Result::OK) {
         std::cerr << "Failed to write get operation" << '\n';
         libusb_helpers::cleanup(handle, ctx);
         return EXIT_FAILURE;
     }
-    std::cout << std::endl;
+    if (debug_messages) {
+        std::cout << std::endl;
+    }
 
     // 6. Read response from device
-    std::cout << "<-- Reading response from device" << '\n';
+    if (debug_messages) {
+        std::cout << "<-- Reading response from device" << '\n';
+    }
 
     auto get_operation_result = read_get_operation_result(handle, ctx);
 
@@ -665,22 +692,30 @@ int main(int argc, const char *argv[]) {
     };
 
     auto get_op_res_apdu = std::get<PHD_20601::PrstApdu>(get_operation_result);
-    get_op_res_apdu.print();
-    std::cout << std::endl;
 
+    if (debug_messages) {
+        get_op_res_apdu.print();
+        std::cout << std::endl;
+    }
 
     // Trigger segment transfer from agent / device
-    std::cout << "Writing TRIG-SEGMENT-DATA-XFER request" << '\n';
+    if (debug_messages) {
+        std::cout << "Writing TRIG-SEGMENT-DATA-XFER request" << '\n';
+    }
 
     auto action_seg_trig_xfer_request = PHD_10417::create_action_seg_trig_xfer(1234, 5);
     auto action_seg_trig_xfer_request_bytes = action_seg_trig_xfer_request.to_bytes();
     libusb_helpers::usb_write(handle, ctx, action_seg_trig_xfer_request_bytes);
-    printing::print_payload_as_hexstring(action_seg_trig_xfer_request_bytes);
-    action_seg_trig_xfer_request.print();
 
+    if (debug_messages) {
+        printing::print_payload_as_hexstring(action_seg_trig_xfer_request_bytes);
+        action_seg_trig_xfer_request.print();
+    }
 
     // Read response from device
-    std::cout << "Reading response from device" << '\n';
+    if (debug_messages) {
+        std::cout << "Reading response from device" << '\n';
+    }
 
     auto rx_buf = libusb_helpers::usb_read(handle, ctx, 512, DEVICE_COMM_TIMEOUT_MS);
     if (auto *err_ptr = std::get_if<Result>(&rx_buf)) {
@@ -691,15 +726,19 @@ int main(int argc, const char *argv[]) {
 
     // todo: parse result - check result
     auto rx_buf_value = std::get<std::vector<std::uint8_t> >(rx_buf);
-    printing::print_payload_as_hexstring(rx_buf_value);
-    std::cout << "Result valid: " << is_result_valid(rx_buf_value) << '\n';
-    std::cout << "Result error: " << is_error_result(rx_buf_value) << '\n';
-    std::cout << "Result reject: " << is_reject_result(rx_buf_value) << '\n';
+    if (debug_messages) {
+        printing::print_payload_as_hexstring(rx_buf_value);
+        std::cout << "Result valid: " << is_result_valid(rx_buf_value) << '\n';
+        std::cout << "Result error: " << is_error_result(rx_buf_value) << '\n';
+        std::cout << "Result reject: " << is_reject_result(rx_buf_value) << '\n';
+    }
 
     bool expecting_segment_data = true;
 
     // Read event report from device
-    std::cout << "Reading segment data from device" << '\n';
+    if (debug_messages) {
+        std::cout << "Reading segment data from device" << '\n';
+    }
 
     int seq_no = 1;
     while (expecting_segment_data) {
@@ -712,23 +751,30 @@ int main(int argc, const char *argv[]) {
         }
 
         event_report = std::get<PHD_20601::PrstApdu>(read_event_report_result);
-        std::cout << "Event report APDU: " << '\n';
-        event_report.print();
-        std::cout << std::endl;
+        if (debug_messages) {
+            std::cout << "Event report APDU: " << '\n';
+            event_report.print();
+            std::cout << std::endl;
+        }
 
-        std::cout << "SegmentDataEvent" << '\n';
-        std::cout << "- segm-instance: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
-                segm_instance << '\n';
-        std::cout << "- segm-evt-entry-index: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
-                segm_evt_entry_index << '\n';
-        std::cout << "- segm-evt-entry-count: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
-                segm_evt_entry_count << '\n';
-        std::cout << "- segm-evt-status: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
-                segm_evt_status.to_string() << '\n';
+        if (debug_messages) {
+            std::cout << "SegmentDataEvent" << '\n';
+            std::cout << "- segm-instance: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
+                    segm_instance << '\n';
+            std::cout << "- segm-evt-entry-index: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
+                    segm_evt_entry_index << '\n';
+            std::cout << "- segm-evt-entry-count: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
+                    segm_evt_entry_count << '\n';
+            std::cout << "- segm-evt-status: " << event_report.data_apdu.segment_data_event.segm_data_event_descr.
+                    segm_evt_status.to_string() << '\n';
+        }
 
         auto buffer = event_report.data_apdu.segment_data_event.segm_data_event_entries.data();
         for (int i = 0; i < event_report.data_apdu.segment_data_event.segm_data_event_descr.segm_evt_entry_count; i++) {
-            std::cout << "TS: " << '\n';
+            if (debug_messages) {
+                std::cout << "TS: " << '\n';
+            }
+
             Measurement measurement{};
             uint16_t year = PHD_20601::helpers::bcd_to_int(buffer[0 + (i * 12)]) * 100 + PHD_20601::helpers::bcd_to_int(
                                 buffer[1 + (i * 12)]);
@@ -736,9 +782,11 @@ int main(int argc, const char *argv[]) {
             uint8_t day = PHD_20601::helpers::bcd_to_int(buffer[3 + (i * 12)]);
             const auto ymd = std::chrono::year(year) / std::chrono::month(month) / std::chrono::day(day);
             measurement.date = ymd;
-            std::cout << " -- year: " << static_cast<int>(year) << '\n';
-            std::cout << " -- month: " << static_cast<int>(month) << '\n';
-            std::cout << " -- day: " << static_cast<int>(day) << '\n';
+             if (debug_messages) {
+                 std::cout << " -- year: " << static_cast<int>(year) << '\n';
+                 std::cout << " -- month: " << static_cast<int>(month) << '\n';
+                 std::cout << " -- day: " << static_cast<int>(day) << '\n';
+             }
 
             uint8_t hour = PHD_20601::helpers::bcd_to_int(buffer[4 + (i * 12)]);
             uint8_t minute = PHD_20601::helpers::bcd_to_int(buffer[5 + (i * 12)]);
@@ -750,17 +798,23 @@ int main(int argc, const char *argv[]) {
             };
             measurement.time = hms;
 
-            std::cout << " -- hour: " << static_cast<int>(hour) << '\n';
-            std::cout << " -- minute: " << static_cast<int>(minute) << '\n';
-            std::cout << " -- second: " << static_cast<int>(second) << '\n';
-            std::cout << " -- sec-fractions: " << static_cast<int>(sec_fractions) << '\n';
-            std::cout << "Measurement: " << '\n';
+            if (debug_messages) {
+                std::cout << " -- hour: " << static_cast<int>(hour) << '\n';
+                std::cout << " -- minute: " << static_cast<int>(minute) << '\n';
+                std::cout << " -- second: " << static_cast<int>(second) << '\n';
+                std::cout << " -- sec-fractions: " << static_cast<int>(sec_fractions) << '\n';
+                std::cout << "Measurement: " << '\n';
+            }
             double measured_value = PHD_20601::helpers::sfloat_to_float(
                                         buffer[8 + (i * 12)] << 8 | buffer[9 + (i * 12)]) / 18.016;
-            std::cout << " -- value: " << std::fixed << std::setprecision(1) << (measured_value) << '\n';
+            if (debug_messages) {
+                std::cout << " -- value: " << std::fixed << std::setprecision(1) << (measured_value) << '\n';
+            }
             measurement.value = static_cast<float>(measured_value);
-            std::cout << " -- state: " << static_cast<std::uint16_t>(buffer[10 + (i * 12)] << 8 | buffer[11 + (i * 12)])
-                    << '\n';
+            if (debug_messages) {
+                std::cout << " -- state: " << static_cast<std::uint16_t>(buffer[10 + (i * 12)] << 8 | buffer[11 + (i * 12)])
+                        << '\n';
+            }
             measurements.insert({seq_no++, measurement});
         }
 
@@ -790,17 +844,24 @@ int main(int argc, const char *argv[]) {
 
 
     // E.1 Write association release request
-    std::cout << "--> Writing association release request" << '\n';
+    if (debug_messages) {
+        std::cout << "--> Writing association release request" << '\n';
+    }
+
     write_result = write_association_release_request(handle, ctx, PHD_20601::ReleaseRequestReason::Normal);
     if (write_result != Result::OK) {
         std::cerr << "Failed to write association release request" << '\n';
         libusb_helpers::cleanup(handle, ctx);
         return -1;
     }
-    std::cout << std::endl;
+    if (debug_messages) {
+        std::cout << std::endl;
+    }
 
     // E.2 Read response from device
-    std::cout << "<-- Reading response from device" << '\n';
+    if (debug_messages) {
+        std::cout << "<-- Reading response from device" << '\n';
+    }
 
     rx_buf = libusb_helpers::usb_read(handle, ctx, 512, DEVICE_COMM_TIMEOUT_MS);
 
@@ -811,13 +872,14 @@ int main(int argc, const char *argv[]) {
     }
 
     rx_buf_value = std::get<std::vector<std::uint8_t> >(rx_buf);
-    std::cout << "Received response from device: " << rx_buf_value.size() << " bytes" << '\n';
-    printing::print_payload_as_hexstring(rx_buf_value);
-    std::cout << "Result valid: " << is_result_valid(rx_buf_value) << '\n';
-    std::cout << "Result error: " << is_error_result(rx_buf_value) << '\n';
-    std::cout << "Result reject: " << is_reject_result(rx_buf_value) << '\n';
-    std::cout << std::endl;
-
+    if (debug_messages) {
+        std::cout << "Received response from device: " << rx_buf_value.size() << " bytes" << '\n';
+        printing::print_payload_as_hexstring(rx_buf_value);
+        std::cout << "Result valid: " << is_result_valid(rx_buf_value) << '\n';
+        std::cout << "Result error: " << is_error_result(rx_buf_value) << '\n';
+        std::cout << "Result reject: " << is_reject_result(rx_buf_value) << '\n';
+        std::cout << std::endl;
+    }
 
     // // Read response from device
     // std::cout << "<-- Reading response from device" << '\n';

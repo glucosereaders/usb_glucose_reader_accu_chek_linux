@@ -521,21 +521,21 @@ export namespace PHD_20601 {
 
             // Check APDU CHOICE type tag
             // Expecting 0200
-            // if (buffer[0] != 0xe2 || buffer[1] != 0x00) {
-            //     std::cerr << "Invalid packet type: " << std::hex << std::uppercase << std::setfill('0') << std::setw(2) <<
-            //             static_cast<unsigned int>(buffer[0]) << std::setw(2) << static_cast<unsigned int>(buffer[1]) <<
-            //             std::dec << '\n';
-            //     return std::nullopt;
-            // }
+            if (buffer[0] != 0xe2 || buffer[1] != 0x00) {
+                std::cerr << "Invalid packet type: " << std::hex << std::uppercase << std::setfill('0') << std::setw(2) <<
+                        static_cast<unsigned int>(buffer[0]) << std::setw(2) << static_cast<unsigned int>(buffer[1]) <<
+                        std::dec << '\n';
+                return std::nullopt;
+            }
 
             // Check APDU CHOICE length (bytes)
-            // std::uint16_t apdu_length = buffer[2] << 8 | buffer[3];
-            //
-            // if (apdu_length + 4 != buffer.size()) {
-            //     std::cerr << "APDU length is invalid. Expected: " << buffer.size() - 4 << " Actual: " << apdu_length <<
-            //             '\n';
-            //     return std::nullopt;
-            // }
+            std::uint16_t apdu_length = buffer[2] << 8 | buffer[3];
+
+            if (apdu_length + 4 != buffer.size()) {
+                std::cerr << "APDU length is invalid. Expected: " << buffer.size() - 4 << " Actual: " << apdu_length <<
+                        '\n';
+                return std::nullopt;
+            }
 
             // AARQ CHOICE - encoding should follow
 
@@ -545,10 +545,11 @@ export namespace PHD_20601 {
 
             // AssociationVersion
             // Expecting BITS-32, bit 0 is set for version 1
-            // if (buffer[4] != 0x80 || buffer[5] != 0x00 || buffer[6] != 0x00 || buffer[7] != 0x00) {
-            //     std::cerr << "Association version not supported" << '\n';
-            //     return std::nullopt;
-            // }
+            // TODO: implement support for all versions
+            if (buffer[4] != 0x80 || buffer[5] != 0x00 || buffer[6] != 0x00 || buffer[7] != 0x00) {
+                std::cerr << "Association version not supported" << '\n';
+                return std::nullopt;
+            }
             apdu.association_version = AssociationVersion::Version1;
 
             // DataProtoList
@@ -608,16 +609,16 @@ export namespace PHD_20601 {
             // BITS-32, bit 0 is set for version 1
 
             // TODO: change to uint32_t and compare with ProtocolVersion::ProtocolVersion1
-            // std::string data_proto_info_protocol_version;
-            // data_proto_info_protocol_version += std::bitset<8>(buffer[16]).to_string();
-            // data_proto_info_protocol_version += std::bitset<8>(buffer[17]).to_string();
-            // data_proto_info_protocol_version += std::bitset<8>(buffer[18]).to_string();
-            // data_proto_info_protocol_version += std::bitset<8>(buffer[19]).to_string();
-            //
-            // if (buffer[16] != 0x80 || buffer[17] != 0x00 || buffer[18] != 0x00 || buffer[19] != 0x00) {
-            //     std::cerr << "Data protocol version not supported: " << data_proto_info_protocol_version << '\n';
-            //     return std::nullopt;
-            // }
+            std::string data_proto_info_protocol_version;
+            data_proto_info_protocol_version += std::bitset<8>(buffer[16]).to_string();
+            data_proto_info_protocol_version += std::bitset<8>(buffer[17]).to_string();
+            data_proto_info_protocol_version += std::bitset<8>(buffer[18]).to_string();
+            data_proto_info_protocol_version += std::bitset<8>(buffer[19]).to_string();
+
+            if (buffer[16] != 0x80 || buffer[17] != 0x00 || buffer[18] != 0x00 || buffer[19] != 0x00) {
+                std::cerr << "Data protocol version not supported: " << data_proto_info_protocol_version << '\n';
+                return std::nullopt;
+            }
 
             apdu.phd.protocol_version = ProtocolVersion::Version1;
 
@@ -627,19 +628,19 @@ export namespace PHD_20601 {
             std::uint8_t first = buffer[20];
             std::uint8_t second = buffer[21];
 
-            // // Ensure lower 5 bits are 0 on first byte
-            // if ((first & 0x1F) != 0) {
-            //     std::cerr << "Encoding rules not supported: " << std::hex << std::uppercase << std::setfill('0') <<
-            //             std::setw(2) << static_cast<unsigned int>(first) << std::setw(2) << static_cast<unsigned int>(
-            //                 second) << std::dec << '\n';
-            //     return std::nullopt;
-            // }
-            //
-            // // Ensure all bits are 0 on second byte
-            // if (second != 0) {
-            //     std::cerr << "Encoding rules not supported. Second byte of encoding rules is not 0" << '\n';
-            //     return std::nullopt;
-            // }
+            // Ensure lower 5 bits are 0 on first byte
+            if ((first & 0x1F) != 0) {
+                std::cerr << "Encoding rules not supported: " << std::hex << std::uppercase << std::setfill('0') <<
+                        std::setw(2) << static_cast<unsigned int>(first) << std::setw(2) << static_cast<unsigned int>(
+                            second) << std::dec << '\n';
+                return std::nullopt;
+            }
+
+            // Ensure all bits are 0 on second byte
+            if (second != 0) {
+                std::cerr << "Encoding rules not supported. Second byte of encoding rules is not 0" << '\n';
+                return std::nullopt;
+            }
 
 
             // reverse bits to get 3 MSBs in order bitset can index using enum class EncodingRules
@@ -647,31 +648,31 @@ export namespace PHD_20601 {
 
             // NomenclatureVersion
             // BITS-32, bit 0 is set for version 1
-            // if (buffer[22] != 0x80 || buffer[23] != 0x00 || buffer[24] != 0x00 || buffer[25] != 0x00) {
-            //     std::string nomenclature_version_str;
-            //     nomenclature_version_str += std::bitset<8>(buffer[22]).to_string();
-            //     nomenclature_version_str += std::bitset<8>(buffer[23]).to_string();
-            //     nomenclature_version_str += std::bitset<8>(buffer[24]).to_string();
-            //     nomenclature_version_str += std::bitset<8>(buffer[25]).to_string();
-            //     std::cerr << "Nomenclature version not supported: " << nomenclature_version_str << '\n';
-            //     return std::nullopt;
-            // }
+            if (buffer[22] != 0x80 || buffer[23] != 0x00 || buffer[24] != 0x00 || buffer[25] != 0x00) {
+                std::string nomenclature_version_str;
+                nomenclature_version_str += std::bitset<8>(buffer[22]).to_string();
+                nomenclature_version_str += std::bitset<8>(buffer[23]).to_string();
+                nomenclature_version_str += std::bitset<8>(buffer[24]).to_string();
+                nomenclature_version_str += std::bitset<8>(buffer[25]).to_string();
+                std::cerr << "Nomenclature version not supported: " << nomenclature_version_str << '\n';
+                return std::nullopt;
+            }
             std::uint32_t nomenclature_version = buffer[22] << 24 | buffer[23] << 16 | buffer[24] << 8 | buffer[25];
             apdu.phd.nomenclature_version = static_cast<NomenclatureVersion>(nomenclature_version);
 
             // FunctionalUnits
             // BITS-32, only 3 MSBs are used
 
-            // std::string functional_units;
-            // functional_units += std::bitset<8>(buffer[26]).to_string();
-            // functional_units += std::bitset<8>(buffer[27]).to_string();
-            // functional_units += std::bitset<8>(buffer[28]).to_string();
-            // functional_units += std::bitset<8>(buffer[29]).to_string();
-            //
-            // if ((buffer[26] & 0x1F != 0) && buffer[27] != 0x00 && buffer[28] != 0x00 && buffer[29] != 0x00) {
-            //     std::cerr << "Functional units not supported: " << functional_units << '\n';
-            //     return std::nullopt;
-            // }
+            std::string functional_units;
+            functional_units += std::bitset<8>(buffer[26]).to_string();
+            functional_units += std::bitset<8>(buffer[27]).to_string();
+            functional_units += std::bitset<8>(buffer[28]).to_string();
+            functional_units += std::bitset<8>(buffer[29]).to_string();
+
+            if ((buffer[26] & 0x1F != 0) && buffer[27] != 0x00 && buffer[28] != 0x00 && buffer[29] != 0x00) {
+                std::cerr << "Functional units not supported: " << functional_units << '\n';
+                return std::nullopt;
+            }
 
             apdu.phd.functional_units = helpers::reverse_bits(buffer[26]);
             // ignores remaining bytes completely - no point in validating?
@@ -680,16 +681,16 @@ export namespace PHD_20601 {
             // SystemType
             // BITS-32, only MSB of first and second byte are used
             // Expecting system-type = sys-type-agent / 0x00800000
-            // std::string system_type;
-            // system_type += std::bitset<8>(buffer[30]).to_string();
-            // system_type += std::bitset<8>(buffer[31]).to_string();
-            // system_type += std::bitset<8>(buffer[32]).to_string();
-            // system_type += std::bitset<8>(buffer[33]).to_string();
-            //
-            // if (buffer[30] != 0x00 || buffer[31] != 0x80 || buffer[32] != 0x00 || buffer[33] != 0x00) {
-            //     std::cerr << "System type not supported: " << system_type << '\n';
-            //     return std::nullopt;
-            // }
+            std::string system_type_str;
+            system_type_str += std::bitset<8>(buffer[30]).to_string();
+            system_type_str += std::bitset<8>(buffer[31]).to_string();
+            system_type_str += std::bitset<8>(buffer[32]).to_string();
+            system_type_str += std::bitset<8>(buffer[33]).to_string();
+
+            if (buffer[30] != 0x00 || buffer[31] != 0x80 || buffer[32] != 0x00 || buffer[33] != 0x00) {
+                std::cerr << "System type not supported: " << system_type_str << '\n';
+                return std::nullopt;
+            }
             std::uint32_t system_type = buffer[30] << 24 | buffer[31] << 16 | buffer[32] << 8 | buffer[34];
             apdu.phd.system_type = static_cast<SystemType>(system_type);
 
